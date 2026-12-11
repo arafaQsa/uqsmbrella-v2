@@ -2,46 +2,57 @@ name: Build uqsmbrella APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [main, master]
   workflow_dispatch:
+
+env:
+  # عامل Gradle واحد لتفادي 429 Too Many Requests من Maven Central.
+  ORG_GRADLE_PROJECT_org.gradle.workers.max: "1"
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '17'
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: 'stable'
-          cache: true
-      - name: Generate Android project scaffolding
-        run: flutter create . --org com.arafa.uqsmbrella --project-name uqsmbrella
-      - name: Configure Google Maven Mirror and SDK 35
-        run: |
-          sed -i 's|mavenCentral()|maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }\n        mavenCentral()|g' android/settings.gradle.kts
-          sed -i 's|compileSdk = flutter.compileSdkVersion|compileSdk = 35|g' android/app/build.gradle.kts
-          sed -i 's|targetSdk = flutter.targetSdkVersion|targetSdk = 35|g' android/app/build.gradle.kts
-          sed -i 's|minSdk = flutter.minSdkVersion|minSdk = 24|g' android/app/build.gradle.kts
-          cat << 'EOF' >> android/build.gradle.kts
+    timeout-minutes: 60
 
-          subprojects {
-              plugins.withId("com.android.library") {
-                  extensions.configure<com.android.build.gradle.LibraryExtension> {
-                      compileSdk = 35
-                  }
-              }
-          }
-          EOF
-      - run: flutter pub get
-      - name: Build APK
-        env:
-          ORG_GRADLE_PROJECT_org.gradle.workers.max: "1"
-        run: flutter build apk --release --no-pub
-      - uses: actions/upload-artifact@v4
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
+
+      # إصدارات AGP/Gradle/Kotlin التي يشترطها Flutter تتغير مع كل إصدار، لذلك نأخذها
+      # من قالب Flutter المثبّت ثم نعيد تطبيق: compileSdk/minSdk/targetSdk، مرآة Maven،
+      # عامل Gradle واحد، وفرض compileSdk على مكتبات الإضافات (plugins.withId).
+      - name: Sync Android Gradle files with Flutter template
+        run: python3 tool/sync_android_template.py
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Build release APK
+        run: |
+          set -o pipefail
+          if ! flutter build apk --release; then
+            echo "::warning::البناء فشل مع compileSdk=35؛ إعادة المحاولة مع compileSdk=36 (قد تتطلبه مكتبات AndroidX الأحدث)."
+            UQ_COMPILE_SDK=36 flutter build apk --release
+          fi
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
           name: uqsmbrella-release-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error

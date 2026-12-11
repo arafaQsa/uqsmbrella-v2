@@ -1,24 +1,19 @@
 name: uqsmbrella
-description: uqsmbrella - Personal AI Companion for Arafa
-publish_to: 'none'
+description: رفيق صوتي شخصي يعمل بالذكاء الاصطناعي في الوقت الفعلي (Gemini Live).
+publish_to: "none"
 version: 1.0.0+1
 
 environment:
-  sdk: '>=3.2.0 <4.0.0'
+  sdk: ">=3.4.0 <4.0.0"
 
 dependencies:
   flutter:
     sdk: flutter
-  web_socket_channel: ^3.0.1
-  record: ^6.0.0
-  permission_handler: ^11.3.1
-  shared_preferences: ^2.3.2
   google_fonts: ^6.2.1
-
-dev_dependencies:
-  flutter_test:
-    sdk: flutter
-  flutter_lints: ^4.0.0
+  shared_preferences: ^2.3.2
+  permission_handler: ^11.3.1
+  record: ^6.0.0
+  web_socket_channel: ^3.0.1
 
 flutter:
   uses-material-design: true
